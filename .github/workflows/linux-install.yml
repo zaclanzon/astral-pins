@@ -63,8 +63,16 @@ jobs:
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       issues: write
     steps:
+      # GitHub disables scheduled workflows after 60 days without a commit, and
+      # a disabled workflow also stops running on pushes and PRs. Re-enabling
+      # from a scheduled run resets that timer.
+      - name: Keep the schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/linux-install.yml/enable"
       - name: Open one maintenance issue on failure; close it on recovery
         env:
           GH_TOKEN: ${{ github.token }}
