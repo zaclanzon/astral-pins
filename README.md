@@ -78,8 +78,8 @@ The launcher and taskbar use the app’s A-and-six-pins logo. The desktop ID
 matches its GTK application ID.
 
 Libraries are managed by your distro's normal updater. Weekly CI installs current
-packages on all five test distros and opens a maintenance issue if compatibility
-breaks; Dependabot checks CI actions weekly. These schedules start after merge.
+packages on all five test distros, opens a maintenance issue if compatibility
+breaks, and closes it when a later weekly run passes; Dependabot checks CI actions weekly. These schedules start after merge.
 
 Package names, including Fedora's full GObject/Cairo bindings, live in
 [scripts/linux-deps.sh](scripts/linux-deps.sh). Non-systemd hosts need their own

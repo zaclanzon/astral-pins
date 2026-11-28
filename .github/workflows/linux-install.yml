@@ -58,26 +58,40 @@ jobs:
           /usr/bin/python3 -m pip wheel --no-deps --wheel-dir /tmp/wheels .
 
   maintenance:
-    name: Report dependency breakage
+    name: Track dependency breakage
     needs: [install, gtk]
-    if: always() && github.event_name == 'schedule' && (needs.install.result == 'failure' || needs.gtk.result == 'failure')
+    if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       issues: write
     steps:
-      - name: Open a maintenance issue if none is open
+      # GitHub disables scheduled workflows after 60 days without a commit, and
+      # a disabled workflow also stops running on pushes and PRs. Re-enabling
+      # from a scheduled run resets that timer.
+      - name: Keep the schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/linux-install.yml/enable"
+      - name: Open one maintenance issue on failure; close it on recovery
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          PASSED: ${{ needs.install.result == 'success' && needs.gtk.result == 'success' }}
         run: |
           title="Linux dependency compatibility needs review"
-          existing=$(gh issue list --state open --search "$title in:title" --json number --jq 'length')
-          if [ "$existing" = 0 ]; then
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = true ] && [ -z "$existing" ]; then
             cat > /tmp/dependency-review.md <<EOF
           The weekly Linux setup check failed: $RUN_URL
 
-          Check distro package names and GTK/PyGObject/Cairo compatibility in scripts/linux-deps.sh. Reproduce the failing setup job, update the shared package list or app as needed, and rerun the full matrix before closing this issue. NVIDIA driver installation and real I2C access are outside the container tests.
+          Check distro package names and GTK/PyGObject/Cairo compatibility in scripts/linux-deps.sh. Reproduce the failing setup job, update the shared package list or app as needed, and rerun the full matrix. This issue closes itself when a scheduled run passes. NVIDIA driver installation and real I2C access are outside the container tests.
           EOF
             gh issue create --title "$title" --body-file /tmp/dependency-review.md
+          elif [ "$FAILED" = true ]; then
+            gh issue comment "$existing" --body "Still failing: $RUN_URL"
+          elif [ "$PASSED" = true ] && [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "The full matrix passed in the scheduled run $RUN_URL."
           fi
