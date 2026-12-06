@@ -1,19 +1,17 @@
-# Group minor/patch version updates; security update policy is unchanged.
-# Spread weekly checks across repos and ecosystems to reduce CI bursts.
+# Dependabot: at most three pull requests per ecosystem per run.
+#   github-actions: every bump in one pull request. CI exercises the actions, so majors ride along.
+#   other ecosystems: minor and patch together, majors together, security fixes together.
+# Majors stay apart so a breaking change never blocks the routine updates.
 version: 2
 updates:
 - package-ecosystem: github-actions
   directory: /
   schedule:
-    interval: weekly
-    day: monday
+    interval: monthly
     time: '13:00'
     timezone: America/Detroit
   groups:
-    github-actions:
+    actions:
       applies-to: version-updates
       patterns:
       - '*'
-      update-types:
-      - minor
-      - patch
